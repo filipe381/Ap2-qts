@@ -1,0 +1,76 @@
+services:
+  jenkins:
+    build: ./docker/jenkins
+    container_name: ap2-jenkins
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+    environment:
+      - JAVA_OPTS=-Djenkins.install.runSetupWizard=false
+      - CASC_JENKINS_CONFIG=/var/jenkins_home/casc.yaml
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - ./docker/jenkins/casc.yaml:/var/jenkins_home/casc.yaml:ro
+      - ./:/workspace:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - influxdb
+    networks:
+      - testnet
+
+  influxdb:
+    image: influxdb:1.8.10
+    container_name: ap2-influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      - INFLUXDB_DB=jmeter
+      - INFLUXDB_HTTP_AUTH_ENABLED=false
+    volumes:
+      - influxdb_data:/var/lib/influxdb
+    networks:
+      - testnet
+
+  selenium:
+    image: selenium/standalone-chrome:148.0-20260505
+    container_name: ap2-selenium
+    shm_size: "2gb"
+    ports:
+      - "4444:4444"
+      - "7900:7900"
+    environment:
+      - SE_NODE_MAX_SESSIONS=1
+      - SE_NODE_OVERRIDE_MAX_SESSIONS=true
+      - SE_VIDEO_RECORD_STANDALONE=true
+      - SE_RECORD_VIDEO=true
+      - SE_VNC_NO_PASSWORD=1
+      - SE_SCREEN_WIDTH=1920
+      - SE_SCREEN_HEIGHT=1080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - testnet
+
+  selenium-video:
+    image: selenium/video:ffmpeg-8.1-20260505
+    container_name: ap2-selenium-video
+    environment:
+      - DISPLAY_CONTAINER_NAME=selenium
+      - FILE_NAME=selenium-test.mp4
+      - SE_VIDEO_FOLDER=/videos
+    volumes:
+      - ./selenium/videos:/videos
+    depends_on:
+      - selenium
+    networks:
+      - testnet
+
+volumes:
+  jenkins_home:
+  influxdb_data:
+  grafana_data:
+
+networks:
+  testnet:
+    driver: bridge
